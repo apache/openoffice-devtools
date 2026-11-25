@@ -13,7 +13,7 @@ set -eo pipefail
 #
 #   o Apache ant 1.10.9
 #   o dmake 4.13.2 (https://github.com/jimjag/dmake/archive/v4.13.2/dmake-4.13.2.tar.gz)
-#   o epm 5.1.0 (https://github.com/jimjag/epm/archive/v5.1.0/epm-5.1.0.tar.gz)
+#   o epm 5.1.1 (https://github.com/jimjag/epm/archive/v5.1.1/epm-5.1.1.tar.gz)
 #   o autoconf 2.72
 #
 # Everything else (zlib, expat, jpeg, libxml2, libxslt, curl, openssl, nss,
