@@ -2,7 +2,7 @@
 #
 # Installed in /usr/local:
 #   o dmake 4.13.2 (https://github.com/jimjag/dmake/archive/v4.13.2/dmake-4.13.2.tar.gz)
-#   o epm 5.1.0 (https://github.com/jimjag/epm/archive/v5.1.0/epm-5.1.0.tar.gz)
+#   o epm 5.1.1 (https://github.com/jimjag/epm/archive/v5.1.1/epm-5.1.1.tar.gz)
 
 # FIXME TODO:
 # - gconf is disabled
@@ -78,7 +78,7 @@ if [ "$AOO_SKIP_CONFIG" != "yes" ]; then
     if [ -e /usr/local/bin/epm ]; then
         epm_param="--with-epm=/usr/local/bin/epm"
     else
-        epm_param="--with-epm-url=https://github.com/jimjag/epm/archive/v5.1.0/epm-5.1.0.tar.gz"
+        epm_param="--with-epm-url=https://github.com/jimjag/epm/archive/v5.1.1/epm-5.1.1.tar.gz"
     fi
     if [ -e /usr/local/bin/dmake ]; then
         dmake_param="--with-dmake-path=/usr/local/bin/dmake"

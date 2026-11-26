@@ -20,7 +20,7 @@ WORKDIR /dmake-4.13.2
 RUN ./configure --prefix=/usr/local; make install
 
 WORKDIR /
-RUN wget https://github.com/jimjag/epm/archive/v5.1.0/epm-5.1.0.tar.gz
-RUN tar xvf epm-5.1.0.tar.gz
-WORKDIR epm-5.1.0
+RUN wget https://github.com/jimjag/epm/archive/v5.1.1/epm-5.1.1.tar.gz
+RUN tar xvf epm-5.1.1.tar.gz
+WORKDIR epm-5.1.1
 RUN ./configure --prefix=/usr/local ; make -i install
