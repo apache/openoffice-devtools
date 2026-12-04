@@ -125,6 +125,7 @@ sleep 5
 #Setup build Env
 export SYSTEM_VERSION_COMPAT=1
 export MACOSX_DEPLOYMENT_TARGET=${AOO_MACOS_TARGET}
+export PERL_LWP_SSL_CA_FILE=/etc/ssl/cert.pem
 # The bundled libraries must not find anything else installed on this machine.
 unset LIBRARY_PATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH CPATH
 
