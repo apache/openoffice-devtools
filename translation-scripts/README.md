@@ -45,7 +45,7 @@ Common options:
 | `--mode update --history REV...` | also replace tree text with newer PO text, except text found in the given older openoffice-translation revisions (a Pootle rollback); needs the full history |
 | `--extract` | make a fresh `en-US.sdf` from `--aoo` first; Linux, fully built tree |
 | `--save-template` | with `--extract`, write it over `scripts/en-US.sdf`; commit that too |
-| `--export-po` | also write the updated PO files, as Pootle would offer them to translators |
+| `--export-po` | also write PO files made from the resulting tree files, for openoffice-translation (below) |
 | `--po-repo DIR`, `--solver DIR`, `--python PY` | use an existing checkout, gsicheck build or toolkit |
 
 When strings change in the source, refresh the template first: on a Linux
@@ -53,12 +53,29 @@ build, run with `--extract --save-template --apply`, then commit
 `scripts/en-US.sdf` here and the tree files in OpenOffice. The tree files are
 re-keyed against the template, so the two must stay in step.
 
+## Updating the PO files in openoffice-translation
+
+Translators work on the PO files in openoffice-translation. After a template
+refresh or an integration, write them again from the tree files:
+
+    python3 openoffice-devtools/translation-scripts/integrate/update_translations.py \
+        --aoo openoffice --po-repo openoffice-translation --mode update --export-po --apply
+
+Then, in openoffice-translation, replace each `PO-Files/<lang>` with
+`aoo-l10n-work/<run>/po/<lang>`, and if the template changed, replace
+`POT-HELP/helpcontent2` with `<run>/pot/helpcontent2` and `POT-UI` with the
+rest of `<run>/pot`. Commit those together with the tree files.
+
+The PO files then hold what the tree holds, so the next `--mode update` run
+takes exactly what translators changed. Units the tree has no translation for
+keep the old PO text; a translated one is marked fuzzy (gsicheck kept it out).
+
 To check a result in a real build, configure a Linux tree with
 `--with-lang="de ja"` and compare the help in `helpcontent2/<platform>/bin/xhp_*_<lang>.zip`
 with a build of the unchanged files.
 
 The individual tools (`sdf_integrate.py rekey|combine|merge|gate` and
-`fix_msgctxt.py`) and the reasons behind each step are described in
+`fix_msgctxt.py`, `tree2po.py`) and the reasons behind each step are described in
 `integrate/README.md`.
 
 ## The Pootle server scripts

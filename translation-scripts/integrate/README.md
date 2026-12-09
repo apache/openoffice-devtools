@@ -46,9 +46,33 @@ a Pootle rollback is not taken; this needs the repository's full history. In
 Each run gets its own directory under `--workdir` with `report.md` (entries
 moved, updated, added and left out, and translated entries before and after),
 `langs/<lang>/` with the intermediate files and a log, `pot/`, and with
-`--export-po` the updated PO files that Pootle would offer translators. Nothing
+`--export-po` the PO files for openoffice-translation in `po/` (below). Nothing
 is committed. Languages that have PO files but no tree file are listed, not
 added. A second run on the result reports no changes.
+
+## PO files from the tree
+
+`--export-po` runs `tree2po.py` on each language's resulting tree file, so the
+PO files in openoffice-translation hold what the tree holds. The tree is the
+reference: in 2026 it had about 1,350 translations per language that the Pootle
+PO files did not. Per unit:
+
+- the tree's translation, if it has one (not fuzzy);
+- else the unit from Pootle's PO file, merged to the templates. A translated
+  unit there is marked fuzzy, since gsicheck kept it out of the tree. Text
+  equal to the English is kept as it is.
+
+`oo2po` and `po2oo` give back every tree translation unchanged. Units match by
+location and English, not msgctxt: for some repeated English, `oo2po` repeats
+the msgctxt once per duplicate.
+
+Languages without a tree file get Pootle's PO files merged to the templates.
+Languages without PO files get PO files too; copy them to openoffice-translation
+only to open the language to translators.
+
+The first export from Pootle's PO files needs `--mode update --history ...`
+(above), or Pootle text newer than the tree is lost. After that, `--mode
+update` alone takes what translators changed.
 
 ## Steps, for one language
 

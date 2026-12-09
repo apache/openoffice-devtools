@@ -134,19 +134,28 @@ def get_po_repo(args, workdir, langs):
     return repo
 
 
-def po_to_sdf(py, lang, podir, pot, template, out, log):
-    """Pootle's template update and mksdf.sh for one language: re-key, pomerge, po2oo."""
-    fixed, merged = out + ".fixed", out + ".merged"
-    steps = [
-        [py, os.path.join(HERE, "fix_msgctxt.py"), "--template", pot, "--input", podir, "--output", fixed],
-        [py, "-m", "translate.tools.pomerge", "--template=" + pot + "/", "--input=" + fixed + "/",
-         "--output=" + merged + "/"],
-        [py, "-m", "translate.convert.po2oo", "--template=" + template, "--skipsource", "--keeptimestamp",
-         "--language=" + lang, merged + "/", out],
-    ]
+def run_steps(steps, log):
     for cmd in steps:
         if log_run(cmd, log):
             raise RuntimeError("%s failed" % os.path.basename(cmd[1] if cmd[1] != "-m" else cmd[2]))
+
+
+def merge_po(py, podir, pot, out, log):
+    """Pootle's template update for one language: re-key and pomerge."""
+    fixed = out + ".fixed"
+    run_steps([
+        [py, os.path.join(HERE, "fix_msgctxt.py"), "--template", pot, "--input", podir, "--output", fixed],
+        [py, "-m", "translate.tools.pomerge", "--template=" + pot + "/", "--input=" + fixed + "/",
+         "--output=" + out + "/"],
+    ], log)
+
+
+def po_to_sdf(py, lang, podir, pot, template, out, log):
+    """Pootle's template update and mksdf.sh for one language: re-key, pomerge, po2oo."""
+    merged = out + ".merged"
+    merge_po(py, podir, pot, merged, log)
+    run_steps([[py, "-m", "translate.convert.po2oo", "--template=" + template, "--skipsource", "--keeptimestamp",
+                "--language=" + lang, merged + "/", out]], log)
     return merged
 
 
@@ -193,6 +202,7 @@ def do_language(lang, ctx):
                 if problem:
                     raise RuntimeError("re-key check: " + problem)
             final = rekeyed
+            merged = None
             podir = os.path.join(a.po_repo, "PO-Files", lang.replace("-", "_")) if a.po_repo else None
             if podir and os.path.isdir(podir):
                 po2oo = os.path.join(d, "po2oo.sdf")
@@ -230,10 +240,13 @@ def do_language(lang, ctx):
                                                         a.mode == "add-only", history)
                         si.write(final, text)
                     result["updated"], result["added"] = len(changed), len(added)
-                if a.export_po:
-                    shutil.copytree(merged, os.path.join(a.run, "po", lang.replace("-", "_")))
             else:
                 result["note"] = "no PO files"
+            if a.export_po:
+                run_steps([[a.py, os.path.join(HERE, "tree2po.py"), "--template", a.template, "--tree", final,
+                            "--lang", lang, "--pot", a.pot, "--output",
+                            os.path.join(a.run, "po", lang.replace("-", "_"))]
+                           + (["--base", merged] if merged else [])], log)
             result["before"] = usable(tree, lang, a.en)
             result["after"] = usable(final, lang, a.en)
             result["final"] = final
@@ -270,7 +283,8 @@ def main():
     p.add_argument("--workdir", default="aoo-l10n-work", help="where runs are kept (default: %(default)s)")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     p.add_argument("--python", help="Python with translate-toolkit (default: this one, else a venv in the work dir)")
-    p.add_argument("--export-po", action="store_true", help="also write the updated PO files per language")
+    p.add_argument("--export-po", action="store_true",
+                   help="also write PO files per language from the resulting tree file, for translators")
     p.add_argument("--apply", action="store_true", help="copy the results into the tree")
     a = p.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
@@ -284,6 +298,8 @@ def main():
     a.history = list(dict.fromkeys(a.history))
     if a.save_template and not a.extract:
         sys.exit("--save-template needs --extract")
+    if a.export_po and a.no_po:
+        sys.exit("--export-po needs the PO files")
     workdir = os.path.abspath(a.workdir)
     a.run = os.path.join(workdir, datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     os.makedirs(a.run)
@@ -337,14 +353,31 @@ def main():
             if log_run([a.py, "-m", "translate.convert.oo2po", "--pot", a.template, a.pot], log):
                 sys.exit("oo2po failed, see %s/oo2po.log" % a.run)
 
+    extra = []
     if a.po_repo:
         tree_po = {x.replace("-", "_") for x in langs}
         extra = sorted(set(os.listdir(os.path.join(a.po_repo, "PO-Files"))) - tree_po) if not a.langs else []
         if extra:
             print("PO files without a tree file, not integrated: %s" % " ".join(extra))
 
+    def export_extra(lang):
+        """PO files without a tree file are only merged to the templates."""
+        d = os.path.join(a.run, "extra", lang)
+        os.makedirs(d)
+        with open(os.path.join(d, "log.txt"), "w") as log:
+            try:
+                merge_po(a.py, os.path.join(a.po_repo, "PO-Files", lang), a.pot, os.path.join(d, "merged"), log)
+                run_steps([[a.py, os.path.join(HERE, "tree2po.py"), "--template", a.template, "--lang", lang,
+                            "--pot", a.pot, "--base", os.path.join(d, "merged"),
+                            "--output", os.path.join(a.run, "po", lang)]], log)
+            except RuntimeError as e:
+                log.write("FAILED: %s\n" % e)
+                return lang
+        return None
+
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         results = list(pool.map(lambda x: do_language(x, a), langs))
+        export_failed = [x for x in pool.map(export_extra, extra if a.export_po else []) if x]
 
     lines = ["| language | keyed from | moved | updated | added | left out | translated before | after | status |",
              "|---|---|---|---|---|---|---|---|---|"]
@@ -363,7 +396,7 @@ def main():
     si.write(os.path.join(a.run, "report.md"), report)
     print(report)
 
-    failed = [r["lang"] for r in results if r["status"] != "ok"]
+    failed = [r["lang"] for r in results if r["status"] != "ok"] + export_failed
     changed = [r for r in results if r["status"] == "ok" and r.get("changed")]
     if a.apply:
         for r in changed:
@@ -379,7 +412,7 @@ def main():
         print("%d languages changed; rerun with --apply, or copy langs/<lang>/final.sdf (rekeyed.sdf if there "
               "is no final.sdf) over the tree file" % len(changed))
     if failed:
-        print("FAILED: %s (see langs/<lang>/log.txt)" % " ".join(failed))
+        print("FAILED: %s (see langs/<lang>/log.txt or extra/<lang>/log.txt)" % " ".join(failed))
         return 1
     return 0
 
