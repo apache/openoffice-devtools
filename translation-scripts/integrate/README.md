@@ -62,9 +62,11 @@ PO files did not. Per unit:
   unit there is marked fuzzy, since gsicheck kept it out of the tree. Text
   equal to the English is kept as it is.
 
-`oo2po` and `po2oo` give back every tree translation unchanged. Units match by
-location and English, not msgctxt: for some repeated English, `oo2po` repeats
-the msgctxt once per duplicate.
+`oo2po` and `po2oo` give back every tree translation unchanged, except 27
+malformed help strings in mn and tg (2026-12) whose escaping the toolkit does
+not restore. Fix those in the tree before opening mn or tg to translators.
+Units match by location and English, not msgctxt: for some repeated English,
+`oo2po` repeats the msgctxt once per duplicate.
 
 Languages without a tree file get Pootle's PO files merged to the templates.
 Languages without PO files get PO files too; copy them to openoffice-translation
